@@ -1,5 +1,7 @@
 node_modules/
+releases/
 *.tgz
+*.zip
 *.exe
 .overlay-*.json
 .sessions-map.json
