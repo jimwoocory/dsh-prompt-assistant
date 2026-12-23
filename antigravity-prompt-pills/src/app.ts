@@ -316,12 +316,11 @@ rootEl.addEventListener("click", async (ev) => {
   } else if (action === "pick-draft") {
     const picked = items[idx];
     if (!picked) return;
-    editingSourceIndex = idx;
-    editingText = picked.text;
-    shouldFocusEditor = true;
-    await copyToClipboard(picked.text);
-    render();
-    showToast("已复制草稿，可微调后按 Enter 发送");
+    try {
+      await app.callServerTool({ name: "app_fill_input", arguments: { text: picked.text } });
+    } catch {
+      await copyToClipboard(picked.text);
+    }
   } else if (action === "send-item") {
     const picked = items[idx];
     if (picked) await sendPromptNow(picked.text, false);

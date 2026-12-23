@@ -154,7 +154,19 @@ namespace AntigravityPromptPills
         [StructLayout(LayoutKind.Explicit)]
         public struct INPUTUNION
         {
+            [FieldOffset(0)] public MOUSEINPUT mi;
             [FieldOffset(0)] public KEYBDINPUT ki;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MOUSEINPUT
+        {
+            public int dx;
+            public int dy;
+            public uint mouseData;
+            public uint dwFlags;
+            public uint time;
+            public IntPtr dwExtraInfo;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -170,6 +182,7 @@ namespace AntigravityPromptPills
         public const uint INPUT_KEYBOARD = 1;
         public const uint KEYEVENTF_KEYUP = 0x0002;
         public const ushort VK_CONTROL = 0x11;
+        public const ushort VK_A = 0x41;
         public const ushort VK_V = 0x56;
         public const ushort VK_RETURN = 0x0D;
 
@@ -211,7 +224,10 @@ namespace AntigravityPromptPills
         private readonly string _sessionsPath;
         private readonly string _layoutPath;
         private readonly string _cmdPath;
+        private readonly string _fillReqPath;
         private readonly string _ackPath;
+        private DateTime _lastFillReqWrite = DateTime.MinValue;
+        private string _lastHandledFillId = "";
         private readonly string _annotationsDir;
         private readonly JavaScriptSerializer _json = new JavaScriptSerializer();
         private static readonly Regex TitleRegex = new Regex(@"title:\s*""((?:[^""\\]|\\.)*)""", RegexOptions.Compiled);
@@ -255,6 +271,7 @@ namespace AntigravityPromptPills
         private volatile bool _uiaForceReacquire = true;
         private bool _hasComposerRect = false;
         private Rectangle _composerRect = Rectangle.Empty;
+        private AutomationElement _cachedEditorEl = null;
         private string _fullDocTitle = "";
 
         private readonly List<HitRegion> _regions = new List<HitRegion>();
@@ -278,6 +295,7 @@ namespace AntigravityPromptPills
             _sessionsPath = Path.Combine(baseDir, ".sessions-map.json");
             _layoutPath = Path.Combine(baseDir, ".overlay-layout.json");
             _cmdPath = Path.Combine(baseDir, ".overlay-cmd.json");
+            _fillReqPath = Path.Combine(baseDir, ".overlay-fill.json");
             _ackPath = Path.Combine(baseDir, ".overlay-ack.json");
             _annotationsDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -344,6 +362,7 @@ namespace AntigravityPromptPills
         {
             IntPtr cachedHwnd = IntPtr.Zero;
             AutomationElement cachedComposer = null;
+            AutomationElement cachedEditor = null;
             AutomationElement cachedDoc = null;
             DateTime lastDocRead = DateTime.MinValue;
 
@@ -356,6 +375,7 @@ namespace AntigravityPromptPills
                     {
                         cachedHwnd = IntPtr.Zero;
                         cachedComposer = null;
+                        cachedEditor = null;
                         cachedDoc = null;
                         _uiaWake.WaitOne(120);
                         continue;
@@ -366,6 +386,7 @@ namespace AntigravityPromptPills
                         _uiaForceReacquire = false;
                         cachedHwnd = hwnd;
                         cachedComposer = null;
+                        cachedEditor = null;
                         cachedDoc = null;
                     }
 
@@ -394,6 +415,7 @@ namespace AntigravityPromptPills
                         catch
                         {
                             cachedComposer = null;
+                            cachedEditor = null;
                         }
                     }
 
@@ -414,6 +436,7 @@ namespace AntigravityPromptPills
                                     if (comp != null)
                                     {
                                         cachedComposer = comp;
+                                        cachedEditor = null;
                                         System.Windows.Rect cr = comp.Current.BoundingRectangle;
                                         if (!double.IsInfinity(cr.Width) && cr.Width >= 240 && cr.Height >= 44)
                                         {
@@ -429,6 +452,17 @@ namespace AntigravityPromptPills
                             }
                         }
                         catch { }
+                    }
+
+                    if (cachedComposer != null && cachedEditor == null)
+                    {
+                        try
+                        {
+                            PropertyCondition comboCond = new PropertyCondition(
+                                AutomationElement.ControlTypeProperty, ControlType.ComboBox);
+                            cachedEditor = cachedComposer.FindFirst(TreeScope.Descendants, comboCond);
+                        }
+                        catch { cachedEditor = null; }
                     }
 
                     // 3. Refresh full untruncated Document title periodically or on wake
@@ -453,6 +487,10 @@ namespace AntigravityPromptPills
                         {
                             _hasComposerRect = true;
                             _composerRect = foundRect;
+                        }
+                        if (cachedEditor != null)
+                        {
+                            _cachedEditorEl = cachedEditor;
                         }
                         if (docName != null)
                         {
@@ -943,6 +981,7 @@ namespace AntigravityPromptPills
         {
             ReloadLayoutIfChanged(false);
             ReloadSessionsIfChanged(false);
+            CheckIncomingFillRequest();
 
             if (_toastText != null && DateTime.UtcNow > _toastUntil)
             {
@@ -1620,7 +1659,7 @@ namespace AntigravityPromptPills
                                 Id = "fill",
                                 Index = i,
                                 Bounds = mainHitR,
-                                Tooltip = truncated[i] ? _items[i].Text : "点击填入输入框微调"
+                                Tooltip = truncated[i] ? _items[i].Text : "点击直接显示到输入框"
                             });
 
                             using (GraphicsPath sp = PillPath(sendR, sendSz / 2f))
@@ -1748,7 +1787,7 @@ namespace AntigravityPromptPills
                         Id = "fill",
                         Index = safeIdx,
                         Bounds = mainHitR,
-                        Tooltip = isTruncated ? _items[safeIdx].Text : "点击填入输入框微调"
+                        Tooltip = isTruncated ? _items[safeIdx].Text : "点击直接显示到输入框"
                     });
                     x += tabW + SF(7f);
 
@@ -2200,32 +2239,131 @@ namespace AntigravityPromptPills
             }
         }
 
+        private void CheckIncomingFillRequest()
+        {
+            try
+            {
+                if (!File.Exists(_fillReqPath)) return;
+                DateTime wt = File.GetLastWriteTimeUtc(_fillReqPath);
+                if (wt == _lastFillReqWrite) return;
+                _lastFillReqWrite = wt;
+
+                var dict = _json.Deserialize<Dictionary<string, object>>(File.ReadAllText(_fillReqPath, Encoding.UTF8));
+                if (dict == null) return;
+                string id = dict.ContainsKey("id") ? Convert.ToString(dict["id"]) : "";
+                string text = dict.ContainsKey("text") ? Convert.ToString(dict["text"]) : "";
+                long ts = dict.ContainsKey("ts") ? Convert.ToInt64(dict["ts"]) : 0;
+                if (string.IsNullOrEmpty(id) || id == _lastHandledFillId || string.IsNullOrWhiteSpace(text)) return;
+                if (Math.Abs(UnixTimeMs() - ts) > 8000) return;
+
+                _lastHandledFillId = id;
+                PasteIntoAntigravity(text.Trim(), false);
+            }
+            catch { }
+        }
+
+        private void FocusComposerEditor()
+        {
+            AutomationElement editor = null;
+            lock (_uiaLock)
+            {
+                editor = _cachedEditorEl;
+            }
+            if (editor != null)
+            {
+                try
+                {
+                    editor.SetFocus();
+                    return;
+                }
+                catch
+                {
+                    lock (_uiaLock) { _cachedEditorEl = null; }
+                    _uiaForceReacquire = true;
+                    try { _uiaWake.Set(); } catch { }
+                }
+            }
+
+            // Immediate fallback if editor wasn't cached yet: query ComboBox inside Antigravity window
+            if (_agyHwnd != IntPtr.Zero && Win32.IsWindow(_agyHwnd))
+            {
+                try
+                {
+                    AutomationElement root = AutomationElement.FromHandle(_agyHwnd);
+                    if (root != null)
+                    {
+                        PropertyCondition comboCond = new PropertyCondition(
+                            AutomationElement.ControlTypeProperty, ControlType.ComboBox);
+                        AutomationElement cb = root.FindFirst(TreeScope.Descendants, comboCond);
+                        if (cb != null)
+                        {
+                            lock (_uiaLock) { _cachedEditorEl = cb; }
+                            cb.SetFocus();
+                        }
+                    }
+                }
+                catch { }
+            }
+        }
+
         private void PasteIntoAntigravity(string promptText, bool pressEnterAfter)
         {
             if (string.IsNullOrWhiteSpace(promptText)) return;
+
+            Image savedClipImage = null;
+            try
+            {
+                if (Clipboard.ContainsImage())
+                    savedClipImage = Clipboard.GetImage();
+            }
+            catch { }
+
             try { Clipboard.SetText(promptText); } catch { }
 
             if (_agyHwnd != IntPtr.Zero && Win32.IsWindow(_agyHwnd))
             {
                 Win32.SetForegroundWindow(_agyHwnd);
-                System.Windows.Forms.Timer t = new System.Windows.Forms.Timer();
-                t.Interval = 50;
-                t.Tick += delegate
+                FocusComposerEditor();
+
+                System.Windows.Forms.Timer selectTimer = new System.Windows.Forms.Timer();
+                selectTimer.Interval = 38;
+                selectTimer.Tick += delegate
                 {
-                    t.Stop();
-                    t.Dispose();
-                    SendCtrlV(pressEnterAfter);
+                    selectTimer.Stop();
+                    selectTimer.Dispose();
+                    FocusComposerEditor();
+                    SendKeyChord(Win32.VK_CONTROL, Win32.VK_A);
+
+                    System.Windows.Forms.Timer pasteTimer = new System.Windows.Forms.Timer();
+                    pasteTimer.Interval = 24;
+                    pasteTimer.Tick += delegate
+                    {
+                        pasteTimer.Stop();
+                        pasteTimer.Dispose();
+                        SendCtrlV(pressEnterAfter);
+
+                        if (savedClipImage != null)
+                        {
+                            System.Windows.Forms.Timer restoreTimer = new System.Windows.Forms.Timer();
+                            restoreTimer.Interval = 240;
+                            restoreTimer.Tick += delegate
+                            {
+                                restoreTimer.Stop();
+                                restoreTimer.Dispose();
+                                try { Clipboard.SetImage(savedClipImage); } catch { }
+                                savedClipImage.Dispose();
+                            };
+                            restoreTimer.Start();
+                        }
+                    };
+                    pasteTimer.Start();
                 };
-                t.Start();
+                selectTimer.Start();
             }
 
             if (pressEnterAfter)
             {
                 TransitionActiveSessionToRunningLocally();
-            }
-            else
-            {
-                ShowToast("已填入输入框（也可按 Ctrl+V 粘贴）");
             }
         }
 
@@ -2278,16 +2416,21 @@ namespace AntigravityPromptPills
             fallbackTimer.Start();
         }
 
+        private static void SendKeyChord(ushort modVk, ushort keyVk)
+        {
+            Win32.INPUT[] seq = new Win32.INPUT[]
+            {
+                KeyInput(modVk, false),
+                KeyInput(keyVk, false),
+                KeyInput(keyVk, true),
+                KeyInput(modVk, true)
+            };
+            Win32.SendInput((uint)seq.Length, seq, Marshal.SizeOf(typeof(Win32.INPUT)));
+        }
+
         private static void SendCtrlV(bool withEnter)
         {
-            Win32.INPUT[] pasteSeq = new Win32.INPUT[]
-            {
-                KeyInput(Win32.VK_CONTROL, false),
-                KeyInput(Win32.VK_V, false),
-                KeyInput(Win32.VK_V, true),
-                KeyInput(Win32.VK_CONTROL, true)
-            };
-            Win32.SendInput((uint)pasteSeq.Length, pasteSeq, Marshal.SizeOf(typeof(Win32.INPUT)));
+            SendKeyChord(Win32.VK_CONTROL, Win32.VK_V);
 
             if (withEnter)
             {

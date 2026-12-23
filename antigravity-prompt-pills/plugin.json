@@ -1,7 +1,7 @@
 {
   "name": "prompt-pills",
   "displayName": "提示词追问药丸",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "DSH 1:1 同款常驻输入框上沿悬浮药丸：基于 Windows UI Automation 实时锁死追踪聊天框(surface-composer)顶部边缘（粘贴多张截图/多行文字变高自动同步上移绝不挡字），按真实会话 ID 与窗口标题严格隔离各 Session 提示词（新建或无建议对话默认显示「等待下一句建议」绝不串词）。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

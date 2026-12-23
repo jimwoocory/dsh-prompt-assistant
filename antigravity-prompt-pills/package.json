@@ -1,6 +1,6 @@
 {
   "name": "antigravity-prompt-pills-plugin",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "DSH 1:1 composer-locked, session-isolated floating prompt pills plugin for Google Antigravity.",
   "license": "MIT",

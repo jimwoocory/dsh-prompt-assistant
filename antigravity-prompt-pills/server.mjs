@@ -26,6 +26,7 @@ const APP_HTML_PATH = process.env.PROMPT_PILLS_HTML || path.join(PLUGIN_DIR, "di
 const OVERLAY_EXE_PATH = path.join(PLUGIN_DIR, "overlay", "PillOverlay.exe");
 const OVERLAY_CS_PATH = path.join(PLUGIN_DIR, "overlay", "PillOverlay.cs");
 const CMD_FILE = path.join(PLUGIN_DIR, ".overlay-cmd.json");
+const FILL_FILE = path.join(PLUGIN_DIR, ".overlay-fill.json");
 const ACK_FILE = path.join(PLUGIN_DIR, ".overlay-ack.json");
 const APP_URI = "ui://prompt-pills/pills.html";
 
@@ -400,6 +401,19 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
       _meta: APP_ONLY_META,
     },
+    {
+      name: "app_fill_input",
+      title: "直接将提示词填入输入框",
+      description: "Directly focus and fill Antigravity's composer input box via PillOverlay UIAutomation.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+        },
+        required: ["text"],
+      },
+      _meta: APP_ONLY_META,
+    },
   ],
 }));
 
@@ -510,6 +524,22 @@ server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     return {
       content: [{ type: "text", text: "Updated" }],
       structuredContent: { ok: true, pinned: prefs.pinned },
+    };
+  }
+
+  if (name === "app_fill_input") {
+    const text = typeof args.text === "string" ? args.text.trim() : "";
+    if (text) {
+      ensureOverlayRunning();
+      writeJsonAtomic(FILL_FILE, {
+        id: crypto.randomUUID(),
+        text,
+        ts: Date.now(),
+      });
+    }
+    return {
+      content: [{ type: "text", text: "Filled" }],
+      structuredContent: { ok: true },
     };
   }
 
