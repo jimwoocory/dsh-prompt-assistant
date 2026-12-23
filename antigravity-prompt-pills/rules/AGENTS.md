@@ -1,0 +1,5 @@
+# Prompt Follow-Up Pills Rule
+
+- At the end of substantive answers, code changes, debugging analyses, or completed tasks (skip only on brief 1-sentence acknowledgements or turns already calling `ask_question`), call the `prompt-pills_prompt-pills` MCP tool `present_pills` with 3 concrete, distinct next-step user prompts tailored to the current conversation progress.
+- **Bottom-of-message placement (right above the input box)**: Write your main answer text **before** or **alongside** calling `present_pills` (never write a long paragraph *after* `present_pills` returns — after `present_pills` returns, emit no extra text or at most a short 1-line note so the pills sit at the very bottom of the conversation stream right above the composer input box).
+- Never pair `present_pills` with `update_steps` in the same turn (which collapses tool UI inside the checklist); when delivering local files too, call `present_file` first and `present_pills` last so the floating pills sit directly above the input box.

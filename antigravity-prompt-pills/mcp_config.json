@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "prompt-pills": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server.mjs"
+      ]
+    }
+  }
+}

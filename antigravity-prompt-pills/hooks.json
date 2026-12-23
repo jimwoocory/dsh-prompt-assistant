@@ -1,0 +1,30 @@
+{
+  "prompt-pills-lifecycle": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node hide-hook.mjs",
+        "timeout": 5
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": ".*present_pills.*|call_mcp_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node post-tool-hook.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node stop-hook.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}

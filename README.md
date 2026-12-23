@@ -2,6 +2,10 @@
 
 DeepSeek Harness 桌面端和 Web 端的输入框预测与补全插件。在保留原版轻量零依赖架构的基础上，全面升级为**输入框正上方毛玻璃悬浮药丸 UI**（支持**单颗居中悬浮药丸**与**多颗并排悬浮药丸**一键切换）+ **打字时框内光标后灰字补全**（会话历史匹配 & 停顿续写），并修复了推理模型耗尽预算、有状态渠道会话冲突、Lexical 末尾空格断裂等多项底层问题。
 
+> **双端同仓支持（DeepSeek Harness + Google Antigravity）**
+> - **DeepSeek Harness 版（`v0.4.7`）**：位于仓库根目录（`index.js` / `client.js`），下方为完整特性与使用说明。
+> - **Google Antigravity 版（`prompt-pills v1.6.0`）**：位于 [`./antigravity-prompt-pills`](./antigravity-prompt-pills) 子目录——基于 Win32 透明分层窗 + Windows UI Automation 实时锁死追踪聊天框上沿 + 按 `conversationId` 严格隔离各会话提示词，零侵入客户端源码，在 Windows PowerShell 中执行 `powershell -ExecutionPolicy Bypass -File .\antigravity-prompt-pills\install.ps1` 即可一键编译安装。详见 **[Antigravity 版说明文档](./antigravity-prompt-pills/README.md)**。
+
 ## 核心特性
 
 1. **输入框正上方悬浮药丸（回答后预测）**

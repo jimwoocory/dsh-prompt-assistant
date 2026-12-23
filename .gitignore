@@ -1,5 +1,10 @@
 node_modules/
 *.tgz
+*.exe
+.overlay-*.json
+.sessions-map.json
+.last-present-batch.json
+.prefs.json
 codex-continuity/
 .DS_Store
 Thumbs.db
