@@ -5,6 +5,8 @@ DeepSeek Harness 桌面端和 Web 端的输入框预测与补全插件。在保�
 > **双端同仓支持（DeepSeek Harness + Google Antigravity）**
 > - **DeepSeek Harness 版（`v0.4.7`）**：位于仓库根目录（`index.js` / `client.js`），下方为完整特性与使用说明。
 > - **Google Antigravity 版（`prompt-pills v1.6.0`）**：位于 [`./antigravity-prompt-pills`](./antigravity-prompt-pills) 子目录——基于 Win32 透明分层窗 + Windows UI Automation 实时锁死追踪聊天框上沿 + 按 `conversationId` 严格隔离各会话提示词，零侵入客户端源码，在 Windows PowerShell 中执行 `powershell -ExecutionPolicy Bypass -File .\antigravity-prompt-pills\install.ps1` 即可一键编译安装。详见 **[Antigravity 版说明文档](./antigravity-prompt-pills/README.md)**。
+>
+> **说明：以上是两个相互独立的实现，不是同一份代码的共用功能或修复证明。** Antigravity 版的 Win32 透明窗、UI Automation 实时追踪输入框上沿、位置锁定与 `conversationId` 会话隔离仅属于 `antigravity-prompt-pills`，不代表 DeepSeek Harness 版也已实现或验证了同样的位置修复；DeepSeek Harness 版的行为只以根目录 DSH 插件代码及其自身说明为准。
 
 ## 核心特性
 
