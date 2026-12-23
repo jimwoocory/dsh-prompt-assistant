@@ -1,6 +1,6 @@
 {
   "name": "dsh-prompt-assistant",
-  "version": "0.4.7",
+  "version": "0.4.8",
   "description": "输入框正上方悬浮药丸预测（单颗/多颗可切，点选填草稿、↑ 一键直发）+ 打字时框内历史补全与停顿续写。",
   "license": "MIT",
   "author": "hkh",

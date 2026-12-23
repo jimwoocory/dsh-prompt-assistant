@@ -305,11 +305,28 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M5.1 2.5h5.8l-.8 3 2.2 2.2v1.1H3.7V7.7l2.2-2.2-.8-3Z' }),
           h('path', { d: 'M8 9.1v4.6', fill: 'none' }))
       }
+      // 设置弹窗、确认框、灯箱等模态层打开时，悬浮药丸必须让位。
+      // 药丸 Portal 在 body 的最上层；若只看输入框是否可见，它会错误地浮在遮罩和弹窗之上。
+      function hasBlockingModal() {
+        try {
+          const nodes = document.querySelectorAll('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"], [data-shortcut-modal]')
+          for (const el of nodes) {
+            if (el.hasAttribute('hidden') || el.getAttribute('aria-hidden') === 'true') continue
+            const style = window.getComputedStyle(el)
+            if (style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0) continue
+            if (!el.getClientRects().length) continue
+            const rect = el.getBoundingClientRect()
+            if (rect.width > 0 && rect.height > 0) return true
+          }
+        } catch { /* 检测失败时保持原行为，不影响药丸自身交互。 */ }
+        return false
+      }
 
       // 悬浮药丸 Portal 到 body：不再受 dock 行位置/溢出裁切限制，可在整个视口内任意拖动。
       function FloatingPillDock({ sessionId }) {
         const state = useDockState(sessionId)
-        const visible = Boolean(state && state.visible)
+        const [modalOpen, setModalOpen] = useState(() => hasBlockingModal())
+        const visible = Boolean(state && state.visible) && !modalOpen
         const initialLayoutRef = useRef(null)
         if (initialLayoutRef.current === null) initialLayoutRef.current = readFloatLayout()
         const [form, setForm] = useState(initialLayoutRef.current.form || 'capsule')
@@ -334,6 +351,30 @@ window.__ModuleLoader__.load({
         formRef.current = form
         lockedRef.current = locked
         positionRef.current = position
+
+        // 监听宿主弹窗的挂载/卸载与可见性变化：模态层一出现就隐藏药丸，关闭后原地恢复。
+        useEffect(() => {
+          let raf = 0
+          const check = () => {
+            const next = hasBlockingModal()
+            setModalOpen(prev => prev === next ? prev : next)
+          }
+          const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; check() }) }
+          check()
+          const observer = typeof MutationObserver !== 'undefined'
+            ? new MutationObserver(schedule)
+            : null
+          if (observer) observer.observe(document.body, {
+            childList: true, subtree: true, attributes: true,
+            attributeFilter: ['role', 'aria-modal', 'aria-hidden', 'hidden', 'style', 'class']
+          })
+          window.addEventListener('resize', schedule)
+          return () => {
+            if (raf) cancelAnimationFrame(raf)
+            if (observer) observer.disconnect()
+            window.removeEventListener('resize', schedule)
+          }
+        }, [])
 
         const cycleForm = useCallback(() => {
           const current = formRef.current
