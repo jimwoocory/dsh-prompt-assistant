@@ -6,11 +6,11 @@
   "author": "hkh",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/hekaihua666/dsh-prompt-assistant.git"
+    "url": "git+https://github.com/jimwoocory/dsh-prompt-assistant.git"
   },
-  "homepage": "https://github.com/hekaihua666/dsh-prompt-assistant#readme",
+  "homepage": "https://github.com/jimwoocory/dsh-prompt-assistant#readme",
   "bugs": {
-    "url": "https://github.com/hekaihua666/dsh-prompt-assistant/issues"
+    "url": "https://github.com/jimwoocory/dsh-prompt-assistant/issues"
   },
   "type": "module",
   "main": "./index.js",
@@ -29,6 +29,7 @@
     "inline.png",
     "history.png",
     "dock.png",
+    "pills.png",
     "settings.png",
     "locale",
     "README.md"
